@@ -1,0 +1,14 @@
+import {useEffect,useState} from 'react'
+import {Bell,X} from 'lucide-react'
+import {supabase} from './supabase'
+import './Notifications.css'
+type Notice={id:string;kind:string;title:string;detail:string;created_at:string;is_read:boolean}
+const labels:Record<string,[string,string]>={task:['Новое задание','Жаңа тапсырма'],submission:['Сдана работа','Жұмыс тапсырылды'],grade:['Выставлена оценка','Баға қойылды'],lesson:['Новое занятие','Жаңа сабақ'],lesson_changed:['Занятие изменено','Сабақ өзгертілді'],lesson_removed:['Занятие отменено','Сабақ тоқтатылды']}
+export default function Notifications({userId,lang}:{userId:string;lang:'ru'|'kk'}){
+ const [rows,setRows]=useState<Notice[]>([]),[count,setCount]=useState(0),[open,setOpen]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const tr=(ru:string,kk:string)=>lang==='kk'?kk:ru
+ async function load(){const [a,b]=await Promise.all([supabase!.from('sf_notifications').select('id,kind,title,detail,created_at,is_read').eq('recipient_id',userId).order('created_at',{ascending:false}).limit(100),supabase!.from('sf_notifications').select('id',{count:'exact',head:true}).eq('recipient_id',userId).eq('is_read',false)]);if(a.error||b.error){setError(a.error?.message||b.error?.message||'Error');return}setRows(a.data as Notice[]);setCount(b.count??0);setError('')}
+ useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),15000);return()=>window.clearInterval(timer)},[userId])
+ async function mark(id?:string){setBusy(true);try{let q=supabase!.from('sf_notifications').update({is_read:true}).eq('recipient_id',userId).eq('is_read',false);if(id)q=q.eq('id',id);const r=await q;if(r.error){setError(r.error.message);return}await load()}finally{setBusy(false)}}
+ return <div className="sf-notify"><button type="button" className="sf-bell" aria-label={tr('Уведомления','Хабарландырулар')} aria-expanded={open} onClick={()=>{setOpen(!open);void load()}}><Bell size={21}/>{count>0&&<span className="sf-count">{count>99?'99+':count}</span>}</button>{open&&<section className="sf-notify-panel"><div className="sf-notify-head"><strong>{tr('Уведомления','Хабарландырулар')}</strong><button type="button" className="sf-bell" aria-label={tr('Закрыть','Жабу')} onClick={()=>setOpen(false)}><X size={20}/></button></div><button type="button" className="sf-mark" disabled={busy||!count} onClick={()=>void mark()}>{tr('Прочитать все','Барлығын оқу')}</button>{error&&<p role="alert">{error}</p>}{!rows.length&&!error&&<p>{tr('Нет уведомлений','Хабарландырулар жоқ')}</p>}{rows.map(n=><button type="button" disabled={busy} className={'sf-notice '+(!n.is_read?'sf-unread':'')} key={n.id} onClick={()=>{if(!n.is_read)void mark(n.id)}}><strong>{labels[n.kind]?.[lang==='kk'?1:0]||n.kind}</strong><span>{n.title}</span>{n.detail&&<span>{n.detail}</span>}<small>{new Date(n.created_at).toLocaleString(lang==='kk'?'kk-KZ':'ru-RU')}</small></button>)}</section>}</div>
+}
