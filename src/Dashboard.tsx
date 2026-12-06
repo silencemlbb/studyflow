@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
-import { LayoutDashboard, CalendarDays, ClipboardList, BookOpen, ChartNoAxesColumn, Settings, GraduationCap, Menu, Users } from 'lucide-react'
+import { LayoutDashboard, CalendarDays, ClipboardList, BookOpen, ChartNoAxesColumn, Settings, GraduationCap, Menu, Users, MessageCircle } from 'lucide-react'
 import './App.css'
 import Submissions from './Submissions'
 import {readAttachment,downloadAttachment} from './Attachment'
 import type {Attachment} from './Attachment'
 import Groups from './Groups'
+import Assistant from './Assistant'
 import Admin from './Admin'
 import type {StudyGroup} from './Groups'
 import { supabase } from './supabase'
@@ -13,7 +14,7 @@ const dict = {
  ru:{nav:['Главная','Расписание','Задания','Курсы','Успеваемость','Настройки'], welcome:'Добро пожаловать', subtitle:'Планируй обучение и следи за результатами.', stats:['Курсы','Невыполненные задания','Выполнено','Средний балл'], upcoming:'Ближайшие задания', schedule:'Расписание', days:['Понедельник','Вторник','Среда','Четверг','Пятница'], subjects:['Базы данных','Программирование','Английский язык'], add:'Добавить', title:'Название задания', subject:'Предмет', date:'Срок', remove:'Удалить', done:'Выполнено', empty:'Нет заданий', name:'Имя пользователя', language:'Язык интерфейса', demo:'Демонстрационные учебные данные', progress:'Прогресс', student:'Студент', grades:'Оценки', all:'Все задания', noLessons:'Нет занятий'},
  kk:{nav:['Басты бет','Сабақ кестесі','Тапсырмалар','Курстар','Үлгерім','Баптаулар'], welcome:'Қош келдіңіз', subtitle:'Оқуыңызды жоспарлап, нәтижелеріңізді бақылаңыз.', stats:['Курстар','Орындалмаған тапсырмалар','Орындалды','Орташа балл'], upcoming:'Алдағы тапсырмалар', schedule:'Сабақ кестесі', days:['Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма'], subjects:['Деректер қоры','Бағдарламалау','Ағылшын тілі'], add:'Қосу', title:'Тапсырма атауы', subject:'Пән', date:'Мерзімі', remove:'Жою', done:'Орындалды', empty:'Тапсырмалар жоқ', name:'Пайдаланушы аты', language:'Интерфейс тілі', demo:'Үлгілік оқу деректері', progress:'Оқу барысы', student:'Студент', grades:'Бағалар', all:'Барлық тапсырмалар', noLessons:'Сабақ жоқ'}
 }
-const icons=[LayoutDashboard,CalendarDays,ClipboardList,BookOpen,ChartNoAxesColumn,Settings,Users]
+const icons=[LayoutDashboard,CalendarDays,ClipboardList,BookOpen,ChartNoAxesColumn,Settings,Users,MessageCircle]
 const grades=[[85,90,95],[80,88,92],[75,85,90]]
 const timetable=[[0,1,2],[1,0],[2,1],[0,2],[1,2]]
 function Dashboard({userId,initialLang,onLogout}:{userId:string;initialLang:'ru'|'kk';onLogout:()=>Promise<void>}){
@@ -43,8 +44,8 @@ function Dashboard({userId,initialLang,onLogout}:{userId:string;initialLang:'ru'
  const roleLabel=role==='teacher'?tr('Преподаватель','Оқытушы'):role==='admin'?tr('Администратор','Әкімші'):t.student
  const isTeacher=role==='teacher'
  const isAdmin=role==='admin'
- const navLabels=isAdmin?[tr('Администрирование','Әкімші панелі'),t.nav[1],t.nav[2],t.nav[3],t.nav[4],t.nav[5],tr('Группы','Топтар')]:isTeacher?[tr('Обзор преподавателя','Оқытушы шолуы'),t.nav[1],tr('Управление заданиями','Тапсырмаларды басқару'),t.nav[3],t.nav[4],t.nav[5],tr('Группы','Топтар')]:[...t.nav,tr('Группы','Топтар')]
- const navIndices=isAdmin?[0,5]:isTeacher?[0,2,5,6]:[0,1,2,3,4,5,6]
+ const navLabels=(isAdmin?[tr('Администрирование','Әкімші панелі'),t.nav[1],t.nav[2],t.nav[3],t.nav[4],t.nav[5],tr('Группы','Топтар')]:isTeacher?[tr('Обзор преподавателя','Оқытушы шолуы'),t.nav[1],tr('Управление заданиями','Тапсырмаларды басқару'),t.nav[3],t.nav[4],t.nav[5],tr('Группы','Топтар')]:[...t.nav,tr('Группы','Топтар')]).concat(tr('AI-помощник','AI көмекшісі'))
+ const navIndices=isAdmin?[0,5]:isTeacher?[0,2,5,6,7]:[0,1,2,3,4,5,6,7]
  async function changeTask(){
    if(!announcement.trim()||!due||!taskSubject.trim()||!description.trim()||reading||working)return
    setWorking(true);setError('')
@@ -75,6 +76,7 @@ function Dashboard({userId,initialLang,onLogout}:{userId:string;initialLang:'ru'
  {page===4&&<Submissions userId={userId} role={role} lang={lang} tasks={published} gradesOnly/>}
  {page===5&&<section className="panel settings"><h2>{t.nav[5]}</h2><label>{t.name}<input value={name} onChange={e=>setName(e.target.value)} placeholder={t.student}/></label><label>{t.language}{language}</label></section>}
  {page===6&&<Groups userId={userId} role={role} lang={lang} groups={groups} tasks={published} onChange={refreshGroups}/>}
+ {page===7&&!isAdmin&&<Assistant key={userId} userId={userId} lang={lang}/>}
  <footer>{t.demo} · StudyFlow 2026</footer></div></main></div>
 }
 export default Dashboard
