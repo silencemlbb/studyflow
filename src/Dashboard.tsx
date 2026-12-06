@@ -7,6 +7,7 @@ import type {Attachment} from './Attachment'
 import Groups from './Groups'
 import Assistant from './Assistant'
 import Admin from './Admin'
+import PasswordForm from './PasswordForm'
 import type {StudyGroup} from './Groups'
 import { supabase } from './supabase'
 type Task = {id:number; title:string; subject:string; date:string; done:boolean}
@@ -74,7 +75,7 @@ function Dashboard({userId,initialLang,onLogout}:{userId:string;initialLang:'ru'
  {page===2&&!isTeacher&&<section className="panel"><h2>{t.nav[2]}</h2><form className="task-form" onSubmit={e=>{e.preventDefault();if(!title.trim())return;setTasks(old=>[...old,{id:Date.now(),title:title.trim(),subject,date,done:false}]);setTitle('');setDate('')}}><input required placeholder={t.title} value={title} onChange={e=>setTitle(e.target.value)}/><select aria-label={t.subject} value={subject} onChange={e=>setSubject(e.target.value)}>{t.subjects.map((s,i)=><option key={i} value={i}>{s}</option>)}</select><input required aria-label={t.date} type="date" value={date} onChange={e=>setDate(e.target.value)}/><button className="primary-button" type="submit">{t.add}</button></form>{taskList(tasks)}</section>}
  {page===3&&<div className="course-grid">{t.subjects.map((s,i)=>{const p=Math.round(grades[i].reduce((a,b)=>a+b,0)/grades[i].length);return <section className="panel" key={s}><BookOpen color="#7c5ce7"/><h2>{s}</h2><p>{t.progress}: {p}%</p><div className="progress"><div style={{width:p+'%'}}/></div></section>})}</div>}
  {page===4&&<Submissions userId={userId} role={role} lang={lang} tasks={published} gradesOnly/>}
- {page===5&&<section className="panel settings"><h2>{t.nav[5]}</h2><label>{t.name}<input value={name} onChange={e=>setName(e.target.value)} placeholder={t.student}/></label><label>{t.language}{language}</label></section>}
+ {page===5&&<section className="panel settings"><h2>{t.nav[5]}</h2><label>{t.name}<input value={name} onChange={e=>setName(e.target.value)} placeholder={t.student}/></label><label>{t.language}{language}</label><PasswordForm lang={lang}/></section>}
  {page===6&&<Groups userId={userId} role={role} lang={lang} groups={groups} tasks={published} onChange={refreshGroups}/>}
  {page===7&&!isAdmin&&<Assistant key={userId} userId={userId} lang={lang}/>}
  <footer>{t.demo} · StudyFlow 2026</footer></div></main></div>
