@@ -1,0 +1,28 @@
+import {useState} from 'react'
+import {supabase} from './supabase'
+import type {StudyGroup} from './Groups'
+export type Course={id:string;group_id:string;title:string;description:string}
+export type Lesson={id:string;course_id:string;lesson_date:string;starts:string;ends:string;room:string}
+export default function Courses({lang,teacher,groups,courses,lessons,mode,onChange}:{lang:'ru'|'kk';teacher:boolean;groups:StudyGroup[];courses:Course[];lessons:Lesson[];mode:'courses'|'schedule';onChange:()=>Promise<void>}){
+ const tr=(r:string,k:string)=>lang==='kk'?k:r
+ const [group,setGroup]=useState(''),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[course,setCourse]=useState(''),[date,setDate]=useState(''),[starts,setStarts]=useState('09:00'),[ends,setEnds]=useState('10:30'),[room,setRoom]=useState(''),[edit,setEdit]=useState(''),[filter,setFilter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const isCourses=mode==='courses'
+ const clear=()=>{setEdit('');setTitle('');setDescription('');setDate('');setRoom('')}
+ async function save(){if(busy)return;setError('');setBusy(true);try{
+ const payload=isCourses?{title:title.trim(),description:description.trim()}:{lesson_date:date,starts,ends,room:room.trim()}
+ if(!isCourses&&ends<=starts)throw new Error(tr('Время окончания должно быть позже начала','Аяқталу уақыты басталу уақытынан кейін болуы керек'))
+ const table=isCourses?'sf_courses':'sf_lessons'
+ const result=edit?await supabase!.from(table).update(payload).eq('id',edit).select('id').single():await supabase!.from(table).insert({...payload,...(isCourses?{group_id:group}:{course_id:course})}).select('id').single()
+ if(result.error)throw result.error;clear();await onChange()
+ }catch(e){setError(e instanceof Error?e.message:(e as {message?:string})?.message||String(e))}finally{setBusy(false)}}
+ async function remove(id:string){if(busy||!window.confirm(isCourses?tr('Удалить курс и все его занятия?','Курсты және оның барлық сабақтарын жою керек пе?'):tr('Удалить занятие?','Сабақты жою керек пе?')))return;setBusy(true);setError('');try{const result=await supabase!.from(isCourses?'sf_courses':'sf_lessons').delete().eq('id',id).select('id').single();if(result.error)throw result.error;if(edit===id)clear();await onChange()}catch(e){setError((e as {message?:string})?.message||String(e))}finally{setBusy(false)}}
+ const buttons=(id:string,fn:()=>void)=>teacher&&<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button disabled={busy} onClick={fn}>{tr('Редактировать','Өңдеу')}</button><button disabled={busy} className="delete" onClick={()=>void remove(id)}>{tr('Удалить','Жою')}</button></div>
+ return <section className="panel"><h2>{isCourses?tr('Курсы','Курстар'):tr('Расписание','Сабақ кестесі')}</h2>
+ {error&&<p role="alert">{error}</p>}
+ {teacher&&<form style={{display:'grid',gap:12,marginBottom:24}} onSubmit={e=>{e.preventDefault();void save()}}><h3>{edit?tr('Редактирование','Өңдеу'):isCourses?tr('Новый курс','Жаңа курс'):tr('Новое занятие','Жаңа сабақ')}</h3>
+ {isCourses?<>{!edit&&<label>{tr('Группа','Топ')}<select required value={group} onChange={e=>setGroup(e.target.value)}><option value="">{tr('Выберите группу','Топты таңдаңыз')}</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}<label>{tr('Название предмета','Пән атауы')}<input required maxLength={150} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>{tr('Описание','Сипаттама')}<textarea maxLength={2000} value={description} onChange={e=>setDescription(e.target.value)}/></label></>:<>{!edit&&<label>{tr('Курс','Курс')}<select required value={course} onChange={e=>setCourse(e.target.value)}><option value="">{tr('Выберите курс','Курсты таңдаңыз')}</option>{courses.map(c=><option key={c.id} value={c.id}>{c.title} · {groups.find(g=>g.id===c.group_id)?.name}</option>)}</select></label>}<label>{tr('Дата','Күні')}<input required type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>{tr('Начало','Басталуы')}<input required type="time" value={starts} onChange={e=>setStarts(e.target.value)}/></label><label>{tr('Окончание','Аяқталуы')}<input required type="time" value={ends} onChange={e=>setEnds(e.target.value)}/></label><label>{tr('Кабинет','Кабинет')}<input maxLength={100} value={room} onChange={e=>setRoom(e.target.value)}/></label></>}
+ <button className="primary-button" disabled={busy}>{edit?tr('Сохранить','Сақтау'):tr('Добавить','Қосу')}</button>{edit&&<button type="button" onClick={clear}>{tr('Отмена','Бас тарту')}</button>}</form>}
+ {!isCourses&&<label>{tr('Фильтр по дате','Күн бойынша сүзгі')}<input type="date" value={filter} onChange={e=>setFilter(e.target.value)}/><button onClick={()=>setFilter('')}>{tr('Все даты','Барлық күндер')}</button></label>}
+ {isCourses?(courses.length?courses.map(c=><div className="lesson" key={c.id}><div><strong>{c.title}</strong><p>{groups.find(g=>g.id===c.group_id)?.name}</p><p style={{whiteSpace:'pre-wrap'}}>{c.description}</p></div>{buttons(c.id,()=>{setEdit(c.id);setTitle(c.title);setDescription(c.description)})}</div>):<p>{tr('Нет курсов','Курстар жоқ')}</p>):(lessons.filter(l=>!filter||l.lesson_date===filter).length?lessons.filter(l=>!filter||l.lesson_date===filter).map(l=>{const c=courses.find(x=>x.id===l.course_id);return <div className="lesson" key={l.id}><div><strong>{c?.title}</strong><p>{groups.find(g=>g.id===c?.group_id)?.name}</p><p>{l.lesson_date} · {l.starts.slice(0,5)}–{l.ends.slice(0,5)} {l.room}</p></div>{buttons(l.id,()=>{setEdit(l.id);setDate(l.lesson_date);setStarts(l.starts.slice(0,5));setEnds(l.ends.slice(0,5));setRoom(l.room)})}</div>}):<p>{tr('Нет занятий','Сабақ жоқ')}</p>)}
+ </section>
+}
